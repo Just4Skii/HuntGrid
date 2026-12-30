@@ -82,20 +82,29 @@ export function OpportunityCard({
     }
   };
 
-  // Max 2 clear semantic flags alongside Category
+  // Clear semantic flags alongside Category (always label Sponsored / Urgent placements transparently)
   const semanticFlags: Array<{ label: string; cls: string }> = [];
+  if (opp.isSponsored) {
+    semanticFlags.push({ label: 'Sponsored', cls: 'badge badge-amber' });
+  }
+  if (opp.isUrgent) {
+    semanticFlags.push({ label: 'Urgent Recruitment', cls: 'badge badge-terracotta' });
+  }
+  if (opp.employerVerified) {
+    semanticFlags.push({ label: 'Verified Employer', cls: 'badge badge-emerald' });
+  }
   if (opp.trust.isSuspicious) {
     semanticFlags.push({ label: 'Trust caution', cls: 'badge badge-danger' });
   } else if (opp.trust.isSocialOrUnverifiedSource) {
     semanticFlags.push({ label: 'Unverified source', cls: 'badge badge-amber' });
   }
-  if (opp.listingStatus === 'closing-soon' && semanticFlags.length < 2) {
+  if (opp.listingStatus === 'closing-soon' && semanticFlags.length < 3) {
     semanticFlags.push({ label: 'Closing soon', cls: 'badge badge-terracotta' });
   }
-  if (opp.disabilityFriendly === true && semanticFlags.length < 2) {
+  if (opp.disabilityFriendly === true && semanticFlags.length < 3) {
     semanticFlags.push({ label: 'Disability-inclusive', cls: 'badge badge-emerald' });
   }
-  if (opp.visaSponsorship === true && semanticFlags.length < 2) {
+  if (opp.visaSponsorship === true && semanticFlags.length < 3) {
     semanticFlags.push({ label: 'Visa sponsorship', cls: 'badge badge-info' });
   }
 

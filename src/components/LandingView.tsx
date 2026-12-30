@@ -200,22 +200,34 @@ export function LandingView({
               }}
             >
               <li>
-                <strong>Zero paywalls:</strong> All 7 countries, CV parsing, and application
-                tracking are free.
+                <strong>Zero paywalls on job discovery:</strong> Browsing jobs, manual search,
+                filters, all 7 countries, CV studio, and application tracking remain completely
+                free.
               </li>
               <li>
                 <strong>Zero unauthorized scraping:</strong> Restricted platforms (LinkedIn,
                 Indeed, Facebook, PNet) are never scraped — you can paste any job link manually.
               </li>
               <li>
-                <strong>Optional AI (bring your own key):</strong> Ordinary search, filters, CV
-                reading, and tracking work completely free with zero AI keys. If you connect your
-                own Gemini, OpenAI, or OpenRouter key, AI adds:
+                <strong>Transparent AI &amp; Privacy Notice (POPIA):</strong> HuntGrid offers two
+                separate AI options:
                 <ul style={{ marginTop: '6px', paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <li>Smarter plain-language search for complex requests (e.g. licences, shifts, relocation).</li>
-                  <li>Deeper CV-to-job gap advice and transferable-skill suggestions.</li>
-                  <li>Editable cover-note drafts grounded in your real CV (never sent without your approval).</li>
-                  <li>Plain-English preparation checklists summarized from long job descriptions.</li>
+                  <li>
+                    <strong>HuntGrid Platform AI (Free / Student / Plus allowances):</strong> Uses
+                    server-side DeepSeek API processing for minimized chat prompts and grounded AI
+                    job search (third-party processing applies when you submit Platform AI requests;
+                    full CVs and student verification files are never transmitted to DeepSeek).
+                  </li>
+                  <li>
+                    <strong>Optional Browser BYOK:</strong> Connect your own Gemini, OpenAI, or
+                    OpenRouter key directly in your browser. BYOK requests are separate from
+                    platform AI daily quotas.
+                  </li>
+                  <li>
+                    <strong>Employer-funded sustainability:</strong> Verified employers can publish
+                    roles and purchase clearly labelled Sponsored or Urgent promotions without ever
+                    purchasing a verified badge.
+                  </li>
                 </ul>
               </li>
             </ul>

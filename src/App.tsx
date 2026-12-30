@@ -56,6 +56,31 @@ const SourceRegistryView = lazy(() =>
 const TrackerView = lazy(() =>
   import('./components/TrackerView').then((m) => ({ default: m.TrackerView }))
 );
+const PricingAndBillingView = lazy(() =>
+  import('./components/PricingAndBillingView').then((m) => ({
+    default: m.PricingAndBillingView,
+  }))
+);
+const StudentVerificationView = lazy(() =>
+  import('./components/StudentVerificationView').then((m) => ({
+    default: m.StudentVerificationView,
+  }))
+);
+const EmployerPortalView = lazy(() =>
+  import('./components/EmployerPortalView').then((m) => ({
+    default: m.EmployerPortalView,
+  }))
+);
+const PartnersView = lazy(() =>
+  import('./components/PartnersView').then((m) => ({
+    default: m.PartnersView,
+  }))
+);
+const AdminControlCentreView = lazy(() =>
+  import('./components/AdminControlCentreView').then((m) => ({
+    default: m.AdminControlCentreView,
+  }))
+);
 import {
   SERVER_PROXIED_SOURCE_IDS,
   deleteBackendVaultKey,
@@ -95,6 +120,7 @@ import {
 } from './integrations/jobs';
 import { SOURCE_REGISTRY } from './integrations/source-registry/registry';
 import { refreshLiveExchangeRates } from './services/currency';
+import { fetchPublicEmployerVacancies } from './services/platformApi';
 import {
   clearAiProviderKey,
   deleteCareerProfile,
@@ -179,6 +205,11 @@ const VALID_ROUTES: HuntGridNavRoute[] = [
   'vault',
   'sources',
   'ai-control',
+  'pricing',
+  'student-verify',
+  'employers',
+  'partners',
+  'admin',
 ];
 
 function parseStateFromUrl(
@@ -448,8 +479,14 @@ export function App() {
             proxiedIds,
             controller.signal
           );
+          const directEmployerOpps = backendHealth
+            ? await fetchPublicEmployerVacancies()
+            : [];
           if (!controller.signal.aborted) {
-            setProxiedOpportunities(proxied.opportunities);
+            setProxiedOpportunities([
+              ...directEmployerOpps,
+              ...proxied.opportunities,
+            ]);
             if (proxied.health.length > 0) {
               const byId = new Map(res.sourceHealth.map((h) => [h.sourceId, h]));
               for (const ph of proxied.health) byId.set(ph.sourceId, ph);
@@ -1681,6 +1718,9 @@ export function App() {
             onSaveToggle={handleSaveToggle}
             onOpenInDiscover={() => setActiveRoute('discover')}
             onOpenAiControl={() => setActiveRoute('ai-control')}
+            signedInEmail={authSession?.user.email ?? null}
+            onOpenPricing={() => setActiveRoute('pricing')}
+            onOpenAccountSync={() => setShowAccountSync(true)}
           />
         </Suspense>
       )}
@@ -1886,6 +1926,107 @@ export function App() {
                 if (nextHealth) setBackendHealth(nextHealth);
               }
             }}
+          />
+        </Suspense>
+      )}
+
+      {/* 8. PLANS & SUBSCRIPTION BILLING (ZAR) */}
+      {activeRoute === 'pricing' && (
+        <Suspense
+          fallback={
+            <div className="page-container">
+              <Sheet>
+                <p className="mono" style={{ fontSize: '12.5px' }}>
+                  Loading Plans &amp; Billing...
+                </p>
+              </Sheet>
+            </div>
+          }
+        >
+          <PricingAndBillingView
+            signedInEmail={authSession?.user.email ?? null}
+            onOpenAccountSync={() => setShowAccountSync(true)}
+            onOpenStudentVerification={() => setActiveRoute('student-verify')}
+            onOpenDiscover={() => setActiveRoute('discover')}
+          />
+        </Suspense>
+      )}
+
+      {/* 9. STUDENT VERIFICATION (POPIA) */}
+      {activeRoute === 'student-verify' && (
+        <Suspense
+          fallback={
+            <div className="page-container">
+              <Sheet>
+                <p className="mono" style={{ fontSize: '12.5px' }}>
+                  Loading Student Verification...
+                </p>
+              </Sheet>
+            </div>
+          }
+        >
+          <StudentVerificationView
+            signedInEmail={authSession?.user.email ?? null}
+            onOpenAccountSync={() => setShowAccountSync(true)}
+            onOpenPricing={() => setActiveRoute('pricing')}
+          />
+        </Suspense>
+      )}
+
+      {/* 10. EMPLOYER PORTAL & RECRUITMENT MONETIZATION */}
+      {activeRoute === 'employers' && (
+        <Suspense
+          fallback={
+            <div className="page-container">
+              <Sheet>
+                <p className="mono" style={{ fontSize: '12.5px' }}>
+                  Loading Employer Portal...
+                </p>
+              </Sheet>
+            </div>
+          }
+        >
+          <EmployerPortalView
+            signedInEmail={authSession?.user.email ?? null}
+            onOpenAccountSync={() => setShowAccountSync(true)}
+            onVacancyPublished={() => void refreshLiveFeeds()}
+          />
+        </Suspense>
+      )}
+
+      {/* 11. CAREER & TRAINING PARTNERSHIPS */}
+      {activeRoute === 'partners' && (
+        <Suspense
+          fallback={
+            <div className="page-container">
+              <Sheet>
+                <p className="mono" style={{ fontSize: '12.5px' }}>
+                  Loading Career Partners...
+                </p>
+              </Sheet>
+            </div>
+          }
+        >
+          <PartnersView />
+        </Suspense>
+      )}
+
+      {/* 12. ADMIN CONTROL CENTRE */}
+      {activeRoute === 'admin' && (
+        <Suspense
+          fallback={
+            <div className="page-container">
+              <Sheet>
+                <p className="mono" style={{ fontSize: '12.5px' }}>
+                  Loading Administrator Control Centre...
+                </p>
+              </Sheet>
+            </div>
+          }
+        >
+          <AdminControlCentreView
+            signedInEmail={authSession?.user.email ?? null}
+            onOpenAccountSync={() => setShowAccountSync(true)}
           />
         </Suspense>
       )}

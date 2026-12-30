@@ -253,6 +253,12 @@ export interface Opportunity {
   freshnessNotes: string[];
   /** Populated when a listing is user-imported or requires user check. */
   isUserSubmitted: boolean;
+  /** True only for verified paid Featured employer promotions (always labelled Sponsored). */
+  isSponsored?: boolean;
+  /** True only for verified paid Urgent Recruitment employer promotions. */
+  isUrgent?: boolean;
+  /** True only after independent employer verification review (never granted by payment alone). */
+  employerVerified?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

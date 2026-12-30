@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { initializePlatformSchema } from './platformSchema.mjs';
 
 export const ALLOWED_VAULT_PROVIDERS = [
   'gemini',
@@ -163,6 +164,8 @@ export function createHuntGridStore(options = {}) {
       updated_at TEXT NOT NULL
     );
   `);
+
+  initializePlatformSchema(db);
 
   // Migrate legacy single-user tables cleanly if pre-existing DB on disk lacks user_id
   const hasVaultKeys = db
@@ -488,6 +491,13 @@ export function createHuntGridStore(options = {}) {
       const runsDeleted = db.prepare(`DELETE FROM daily_hunt_runs WHERE user_id = ?`).run(userId).changes;
       const syncDeleted = db.prepare(`DELETE FROM user_sync_state WHERE user_id = ?`).run(userId).changes;
       const sessionsDeleted = db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId).changes;
+      db.prepare(`DELETE FROM user_subscriptions WHERE user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM ai_daily_usage WHERE user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM ai_reservations WHERE user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM student_verifications WHERE user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM employer_applications WHERE applicant_user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM employer_profiles WHERE owner_user_id = ?`).run(userId);
+      db.prepare(`DELETE FROM user_roles WHERE user_id = ?`).run(userId);
       const usersDeleted = db.prepare(`DELETE FROM users WHERE user_id = ?`).run(userId).changes;
       db.exec('COMMIT');
       return {

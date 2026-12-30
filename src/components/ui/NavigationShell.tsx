@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Briefcase,
+  Building2,
   Calendar,
   ChevronDown,
   Cloud,
   Compass,
+  CreditCard,
   Database,
   FileText,
+  GraduationCap,
+  Handshake,
   KeyRound,
   Menu,
   MessageSquareText,
   Search,
+  ShieldCheck,
   Sliders,
   UserCheck,
   X,
@@ -24,7 +29,12 @@ export type HuntGridNavRoute =
   | 'tracker'
   | 'vault'
   | 'sources'
-  | 'ai-control';
+  | 'ai-control'
+  | 'pricing'
+  | 'student-verify'
+  | 'employers'
+  | 'partners'
+  | 'admin';
 
 export interface NavItemConfig {
   id: HuntGridNavRoute;
@@ -104,9 +114,14 @@ export function NavigationShell({
 
   const moreRouteItems: NavItemConfig[] = [
     { id: 'about', label: 'How it works', shortLabel: 'About', icon: Compass },
-    { id: 'scavenger', label: 'Assistant', shortLabel: 'Assistant', icon: MessageSquareText },
+    { id: 'scavenger', label: 'AI Assistant', shortLabel: 'Assistant', icon: MessageSquareText },
+    { id: 'pricing', label: 'Plans & Billing', shortLabel: 'Plans', icon: CreditCard },
+    { id: 'student-verify', label: 'Student Verify', shortLabel: 'Student', icon: GraduationCap },
+    { id: 'employers', label: 'For Employers', shortLabel: 'Employers', icon: Building2 },
+    { id: 'partners', label: 'Career Partners', shortLabel: 'Partners', icon: Handshake },
     { id: 'sources', label: 'Sources', shortLabel: 'Sources', icon: Database },
-    { id: 'ai-control', label: 'AI Settings', shortLabel: 'AI', icon: Sliders },
+    { id: 'ai-control', label: 'BYOK Settings', shortLabel: 'AI', icon: Sliders },
+    { id: 'admin', label: 'Admin Centre', shortLabel: 'Admin', icon: ShieldCheck },
   ];
 
   const allNavItems: NavItemConfig[] = [

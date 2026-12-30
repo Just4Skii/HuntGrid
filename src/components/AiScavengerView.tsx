@@ -1,14 +1,22 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Clock,
   Info,
   MessageSquareText,
   Send,
+  Sparkles,
   Square,
   X,
 } from 'lucide-react';
 import { DEFAULT_FILTER_STATE } from '../data/demoFixtures';
 import { runSearchIntentTask } from '../services/byokRouter';
+import {
+  fetchAiEntitlements,
+  runPlatformAiJobSearch,
+  sendPlatformAiChat,
+  type UserEntitlements,
+} from '../services/platformApi';
 import { computeExplainableMatch } from '../swarm/matching';
 import type {
   AiControlCenterState,
@@ -34,6 +42,9 @@ export interface AiScavengerViewProps {
   onSaveToggle: (opp: Opportunity) => void;
   onOpenInDiscover: () => void;
   onOpenAiControl: () => void;
+  signedInEmail?: string | null;
+  onOpenPricing?: () => void;
+  onOpenAccountSync?: () => void;
 }
 
 const STARTER_PROMPTS = [
@@ -55,7 +66,41 @@ export function AiScavengerView({
   onSaveToggle,
   onOpenInDiscover,
   onOpenAiControl,
+  signedInEmail = null,
+  onOpenPricing,
+  onOpenAccountSync,
 }: AiScavengerViewProps) {
+  const [assistantMode, setAssistantMode] = useState<'filter-assistant' | 'platform-chat' | 'platform-search'>('filter-assistant');
+  const [entitlements, setEntitlements] = useState<UserEntitlements | null>(null);
+  const [providerConfigured, setProviderConfigured] = useState<boolean>(false);
+  const [platformSearchResults, setPlatformSearchResults] = useState<
+    Array<{
+      opportunity: Opportunity;
+      matchScore: number;
+      matchReasons: string[];
+      freshnessStatus: string;
+      sourceAttribution: string;
+      applyUrl: string;
+    }>
+  >([]);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      if (!signedInEmail) {
+        if (active) setEntitlements(null);
+        return;
+      }
+      const res = await fetchAiEntitlements();
+      if (active && res.ok && res.entitlements) {
+        setEntitlements(res.entitlements);
+        setProviderConfigured(Boolean(res.provider?.configured));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [signedInEmail]);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'scavenger-intro',
@@ -94,6 +139,89 @@ export function AiScavengerView({
     setStatusNotice(null);
 
     try {
+      if (assistantMode === 'platform-chat') {
+        if (!signedInEmail) {
+          setStatusNotice('Sign in to use HuntGrid Platform AI (10 free messages/day). Ordinary search and BYOK require no sign-in.');
+          onOpenAccountSync?.();
+          return;
+        }
+        const chatRes = await sendPlatformAiChat({
+          message: trimmed,
+          history: messages
+            .filter((m) => m.id !== 'scavenger-intro')
+            .slice(-6)
+            .map((m) => ({ role: m.role, content: m.content })),
+          careerSummary: isCareerProfileConfigured(activeProfile)
+            ? {
+                skills: activeProfile.skills,
+                targetRoles: activeProfile.targetRoles,
+                experienceLevel: activeProfile.experienceLevel,
+                qualification: activeProfile.qualification,
+                countryCode: activeProfile.countryCode,
+              }
+            : undefined,
+        });
+        if (chatRes.entitlements) {
+          setEntitlements(chatRes.entitlements);
+        }
+        if (chatRes.ok && chatRes.reply) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: 'assistant',
+              content: chatRes.reply!,
+              timestampIso: new Date().toISOString(),
+              mode: 'live-byok',
+              modelUsed: `HuntGrid AI (${chatRes.model ?? 'DeepSeek'})`,
+            },
+          ]);
+        } else {
+          setStatusNotice(
+            chatRes.error || 'Platform AI request failed. No daily allowance was consumed.'
+          );
+        }
+        return;
+      }
+
+      if (assistantMode === 'platform-search') {
+        if (!signedInEmail) {
+          setStatusNotice('Sign in to use Grounded AI Job Search (5 free AI searches/day). Manual filtering remains unlimited.');
+          onOpenAccountSync?.();
+          return;
+        }
+        const searchRes = await runPlatformAiJobSearch({
+          query: trimmed,
+          history: messages
+            .filter((m) => m.id !== 'scavenger-intro')
+            .slice(-4)
+            .map((m) => ({ role: m.role, content: m.content })),
+          candidateListings: rankedResults.map((r) => r.opportunity).slice(0, 100),
+        });
+        if (searchRes.entitlements) {
+          setEntitlements(searchRes.entitlements);
+        }
+        if (searchRes.ok && Array.isArray(searchRes.results)) {
+          setPlatformSearchResults(searchRes.results);
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `a-${Date.now()}`,
+              role: 'assistant',
+              content: `${searchRes.summary ?? 'Grounded AI search complete.'}\nMatched ${searchRes.results!.length} real listings (no invented jobs).`,
+              timestampIso: new Date().toISOString(),
+              mode: 'live-byok',
+              modelUsed: 'HuntGrid AI Job Search',
+            },
+          ]);
+        } else {
+          setStatusNotice(
+            searchRes.error || 'Grounded AI Job Search could not complete. No search allowance was charged.'
+          );
+        }
+        return;
+      }
+
       const res = await runSearchIntentTask({
         prompt: trimmed,
         state: aiState,
@@ -208,12 +336,85 @@ export function AiScavengerView({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
             <Info size={16} color="var(--emerald)" />
             <span>
-              <strong>Built-In Assistant Active:</strong> No AI key is connected yet for{' '}
-              <strong>{activeProvider}</strong>. HuntGrid still understands everyday job searches right away — connect an optional AI key anytime for deeper CV advice and cover-note drafts.
+              <strong>Built-In Assistant Active:</strong> Ordinary natural-language filtering works free
+              with zero AI keys. Switch below to <strong>HuntGrid Platform AI</strong> (server-metered
+              DeepSeek allowances; third-party AI processing applies) or connect your own{' '}
+              <strong>Browser BYOK</strong> key independently.
             </span>
           </div>
         </Sheet>
       )}
+
+      {/* Mode Switcher + Live Daily Platform AI Allowances */}
+      <div style={{ marginTop: '12px' }}>
+      <Sheet ariaLabel="Platform AI mode and daily allowances">
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+            <button
+              type="button"
+              className={assistantMode === 'filter-assistant' ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => setAssistantMode('filter-assistant')}
+            >
+              <span>Filter Builder (Free / BYOK)</span>
+            </button>
+            <button
+              type="button"
+              className={assistantMode === 'platform-chat' ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => setAssistantMode('platform-chat')}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              <span>Career Assistant Chat</span>
+            </button>
+            <button
+              type="button"
+              className={assistantMode === 'platform-search' ? 'btn-primary' : 'btn-secondary'}
+              onClick={() => setAssistantMode('platform-search')}
+            >
+              <Sparkles size={14} aria-hidden="true" />
+              <span>Grounded AI Job Search</span>
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '12.5px' }}>
+            <span className="badge">
+              Plan: {entitlements ? entitlements.displayName : 'Free (10 chat / 5 search daily)'}
+            </span>
+            {entitlements && (
+              <>
+                <span className="badge">
+                  Chat left: {entitlements.chat.remaining}/{entitlements.chat.dailyLimit}
+                </span>
+                <span className="badge">
+                  AI Search left: {entitlements.search.remaining}/{entitlements.search.dailyLimit}
+                </span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--ink-secondary)' }}>
+                  <Clock size={12} aria-hidden="true" />
+                  Resets midnight SAST
+                </span>
+              </>
+            )}
+            {!providerConfigured && assistantMode !== 'filter-assistant' && (
+              <span style={{ color: 'var(--ink-muted)' }}>
+                Server DeepSeek key pending configuration
+              </span>
+            )}
+            {onOpenPricing && (
+              <button type="button" className="btn-ghost" onClick={onOpenPricing}>
+                <span>View Plans</span>
+              </button>
+            )}
+          </div>
+        </div>
+      </Sheet>
+      </div>
 
       {statusNotice && (
         <div
@@ -382,7 +583,29 @@ export function AiScavengerView({
             </span>
           </div>
 
-          {rankedResults.length === 0 ? (
+          {assistantMode === 'platform-search' && platformSearchResults.length > 0 ? (
+            platformSearchResults.map((entry) => (
+              <div key={entry.opportunity.id} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <OpportunityCard
+                  opportunity={entry.opportunity}
+                  match={
+                    isCareerProfileConfigured(activeProfile)
+                      ? computeExplainableMatch(entry.opportunity, activeProfile)
+                      : undefined
+                  }
+                  targetCurrency={filters.targetCurrency}
+                  tracked={tracked[entry.opportunity.id]}
+                  onOpenDetail={onOpenOpportunity}
+                  onSaveToggle={onSaveToggle}
+                />
+                {entry.matchReasons.length > 0 && (
+                  <div style={{ fontSize: '12px', color: 'var(--ink-secondary)', padding: '0 8px' }}>
+                    <strong>Why it matched:</strong> {entry.matchReasons.join(' · ')} ({entry.sourceAttribution})
+                  </div>
+                )}
+              </div>
+            ))
+          ) : rankedResults.length === 0 ? (
             <EmptyState
               icon={<MessageSquareText size={20} />}
               title="No live matches for these filters"
